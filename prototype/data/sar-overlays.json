@@ -1,0 +1,204 @@
+{
+  "overlays": [
+    {
+      "id": "hangzhou1",
+      "source": "hangzhou1.tiff",
+      "preview": "./assets/sar/hangzhou1_sar_preview.jpg",
+      "bounds": [
+        120.09829593,
+        30.00337338,
+        120.41756522,
+        30.25693175
+      ],
+      "nativeSize": [
+        10043,
+        9135
+      ],
+      "previewSize": [
+        1400,
+        1273
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 281,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou2",
+      "source": "hangzhou2.tiff",
+      "preview": "./assets/sar/hangzhou2_sar_preview.jpg",
+      "bounds": [
+        120.04691253,
+        30.18557377,
+        120.36698522,
+        30.43927346
+      ],
+      "nativeSize": [
+        10045,
+        9135
+      ],
+      "previewSize": [
+        1400,
+        1273
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 466,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou3",
+      "source": "hangzhou3.tiff",
+      "preview": "./assets/sar/hangzhou3_sar_preview.jpg",
+      "bounds": [
+        119.99476739,
+        30.36760944,
+        120.31558952,
+        30.62145189
+      ],
+      "nativeSize": [
+        10045,
+        9135
+      ],
+      "previewSize": [
+        1400,
+        1273
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 474,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou4",
+      "source": "hangzhou4.tiff",
+      "preview": "./assets/sar/hangzhou4_sar_preview.jpg",
+      "bounds": [
+        119.98725863,
+        29.70095147,
+        120.30526405,
+        29.96650136
+      ],
+      "nativeSize": [
+        10016,
+        9572
+      ],
+      "previewSize": [
+        1400,
+        1338
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 276,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou5",
+      "source": "hangzhou5.tiff",
+      "preview": "./assets/sar/hangzhou5_sar_preview.jpg",
+      "bounds": [
+        119.75901042,
+        30.46709283,
+        120.08943228,
+        30.74216128
+      ],
+      "nativeSize": [
+        10314,
+        9906
+      ],
+      "previewSize": [
+        1400,
+        1345
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 170,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou6",
+      "source": "hangzhou6.tiff",
+      "preview": "./assets/sar/hangzhou6_sar_preview.jpg",
+      "bounds": [
+        119.81425485,
+        30.27392087,
+        120.14401714,
+        30.54902191
+      ],
+      "nativeSize": [
+        10311,
+        9904
+      ],
+      "previewSize": [
+        1400,
+        1345
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 364,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou7",
+      "source": "hangzhou7.tiff",
+      "preview": "./assets/sar/hangzhou7_sar_preview.jpg",
+      "bounds": [
+        119.87476187,
+        30.08567534,
+        120.19428286,
+        30.35149982
+      ],
+      "nativeSize": [
+        10014,
+        9571
+      ],
+      "previewSize": [
+        1400,
+        1338
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 273,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    },
+    {
+      "id": "hangzhou8",
+      "source": "hangzhou8.tiff",
+      "preview": "./assets/sar/hangzhou8_sar_preview.jpg",
+      "bounds": [
+        119.92979483,
+        29.89314665,
+        120.24846285,
+        30.15882035
+      ],
+      "nativeSize": [
+        10012,
+        9571
+      ],
+      "previewSize": [
+        1400,
+        1338
+      ],
+      "pixelSize": [
+        3.0,
+        3.0
+      ],
+      "overlayHighwayLines": 271,
+      "display": "log10 stretch, 2%-98% percentile, red highway overlay"
+    }
+  ]
+}

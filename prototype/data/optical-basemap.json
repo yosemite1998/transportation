@@ -1,0 +1,23 @@
+{
+  "basemap": {
+    "id": "hangzhou_visible",
+    "source": "C:\\项目文档\\智能体试验\\Transportation\\hz_gaosu\\hz_gaosu\\hangzhou.tif",
+    "preview": "./assets/optical/hangzhou_visible_preview.jpg",
+    "bounds": [
+      119.72667575,
+      29.68240857,
+      120.45179486,
+      30.76932549
+    ],
+    "nativeSize": [
+      33793,
+      50654
+    ],
+    "previewSize": [
+      1200,
+      1800
+    ],
+    "crs": "EPSG:4326",
+    "display": "RGB visible-light remote-sensing basemap preview"
+  }
+}

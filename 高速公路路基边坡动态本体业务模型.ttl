@@ -1,0 +1,857 @@
+@prefix ex:   <https://ontology.example.com/highway-risk#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix geo:  <http://www.opengis.net/ont/geosparql#> .
+
+ex:HighwayRiskOntology a owl:Ontology ;
+  rdfs:label "高速公路路基边坡监测预警与智慧养护一体化决策平台动态本体业务模型"@zh ;
+  rdfs:comment "面向高速路面、路基、边坡历史沉降、InSAR形变、气象暴雨预报、滑坡/塌陷风险研判、预警和养护处置闭环的动态本体业务模型。"@zh .
+
+#################################################################
+# 1. Business Object Types / 业务对象
+#################################################################
+
+ex:RoadAsset a owl:Class ;
+  rdfs:label "高速资产对象"@zh .
+
+ex:RoadSegment a owl:Class ;
+  rdfs:subClassOf ex:RoadAsset ;
+  rdfs:label "高速路段"@zh .
+
+ex:PavementSection a owl:Class ;
+  rdfs:subClassOf ex:RoadAsset ;
+  rdfs:label "路面单元"@zh .
+
+ex:SubgradeSection a owl:Class ;
+  rdfs:subClassOf ex:RoadAsset ;
+  rdfs:label "路基单元"@zh .
+
+ex:SlopeUnit a owl:Class ;
+  rdfs:subClassOf ex:RoadAsset ;
+  rdfs:label "边坡单元"@zh .
+
+ex:CulvertDrainage a owl:Class ;
+  rdfs:subClassOf ex:RoadAsset ;
+  rdfs:label "涵洞/排水设施"@zh .
+
+ex:MonitoringPoint a owl:Class ;
+  rdfs:label "监测点"@zh .
+
+ex:SettlementObservation a owl:Class ;
+  rdfs:label "沉降观测"@zh .
+
+ex:InSARObservation a owl:Class ;
+  rdfs:label "InSAR形变观测"@zh .
+
+ex:RainfallForecast a owl:Class ;
+  rdfs:label "降雨预报"@zh .
+
+ex:RiskAssessment a owl:Class ;
+  rdfs:label "风险研判结果"@zh .
+
+ex:WarningEvent a owl:Class ;
+  rdfs:label "预警事件"@zh .
+
+ex:MaintenanceAction a owl:Class ;
+  rdfs:label "养护处置动作"@zh .
+
+ex:DisasterEvent a owl:Class ;
+  rdfs:label "灾害事件"@zh .
+
+#################################################################
+# 2. Object Relations / 业务关系
+#################################################################
+
+ex:belongsToRoadSegment a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:RoadSegment ;
+  rdfs:label "归属路段"@zh .
+
+ex:monitorsAsset a owl:ObjectProperty ;
+  rdfs:domain ex:MonitoringPoint ;
+  rdfs:range ex:RoadAsset ;
+  rdfs:label "监测对象"@zh .
+
+ex:hasSettlementObservation a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:SettlementObservation ;
+  rdfs:label "历史沉降观测"@zh .
+
+ex:hasInSARObservation a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:InSARObservation ;
+  rdfs:label "InSAR形变观测"@zh .
+
+ex:affectedByForecast a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:RainfallForecast ;
+  rdfs:label "受气象预报影响"@zh .
+
+ex:hasRiskAssessment a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:RiskAssessment ;
+  rdfs:label "风险研判"@zh .
+
+ex:triggersWarning a owl:ObjectProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range ex:WarningEvent ;
+  rdfs:label "触发预警"@zh .
+
+ex:hasWarningEvent a owl:ObjectProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range ex:WarningEvent ;
+  rdfs:label "关联预警事件"@zh .
+
+ex:recommendsAction a owl:ObjectProperty ;
+  rdfs:domain ex:WarningEvent ;
+  rdfs:range ex:MaintenanceAction ;
+  rdfs:label "建议处置"@zh .
+
+ex:hasMaintenanceAction a owl:ObjectProperty ;
+  rdfs:domain ex:WarningEvent ;
+  rdfs:range ex:MaintenanceAction ;
+  rdfs:label "关联处置动作"@zh .
+
+#################################################################
+# 3. Core Attributes / 核心属性
+#################################################################
+
+ex:stakeNo a owl:DatatypeProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range xsd:string ;
+  rdfs:label "桩号"@zh .
+
+ex:routeName a owl:DatatypeProperty ;
+  rdfs:domain ex:RoadSegment ;
+  rdfs:range xsd:string ;
+  rdfs:label "路线名称"@zh .
+
+ex:geometry a owl:DatatypeProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range geo:wktLiteral ;
+  rdfs:label "空间位置"@zh .
+
+ex:soilType a owl:DatatypeProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range xsd:string ;
+  rdfs:label "地质/土体类型"@zh .
+
+ex:drainageCondition a owl:DatatypeProperty ;
+  rdfs:domain ex:RoadAsset ;
+  rdfs:range xsd:string ;
+  rdfs:label "排水状态"@zh .
+
+ex:observedAt a owl:DatatypeProperty ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "观测时间"@zh .
+
+ex:settlementMm a owl:DatatypeProperty ;
+  rdfs:domain ex:SettlementObservation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "累计沉降mm"@zh .
+
+ex:settlementRateMmPerDay a owl:DatatypeProperty ;
+  rdfs:domain ex:SettlementObservation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "沉降速率mm/d"@zh .
+
+ex:losVelocityMmPerYear a owl:DatatypeProperty ;
+  rdfs:domain ex:InSARObservation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "LOS形变速率mm/a"@zh .
+
+ex:deformationAcceleration a owl:DatatypeProperty ;
+  rdfs:domain ex:InSARObservation ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "形变加速度"@zh .
+
+ex:forecastStart a owl:DatatypeProperty ;
+  rdfs:domain ex:RainfallForecast ;
+  rdfs:range xsd:dateTime ;
+  rdfs:label "预报开始时间"@zh .
+
+ex:rain24hMm a owl:DatatypeProperty ;
+  rdfs:domain ex:RainfallForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "24小时预报降雨mm"@zh .
+
+ex:rain72hMm a owl:DatatypeProperty ;
+  rdfs:domain ex:RainfallForecast ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "72小时累计降雨mm"@zh .
+
+ex:rainstormLevel a owl:DatatypeProperty ;
+  rdfs:domain ex:RainfallForecast ;
+  rdfs:range xsd:string ;
+  rdfs:label "暴雨等级"@zh .
+
+ex:riskScore a owl:DatatypeProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "风险分值"@zh .
+
+ex:riskLevel a owl:DatatypeProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range xsd:string ;
+  rdfs:label "风险等级"@zh .
+
+ex:predictedHazard a owl:DatatypeProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range xsd:string ;
+  rdfs:label "预测灾害类型"@zh .
+
+ex:mainCause a owl:DatatypeProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range xsd:string ;
+  rdfs:label "主导致因"@zh .
+
+ex:confidence a owl:DatatypeProperty ;
+  rdfs:domain ex:RiskAssessment ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "置信度"@zh .
+
+ex:warningLevel a owl:DatatypeProperty ;
+  rdfs:domain ex:WarningEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "预警等级"@zh .
+
+ex:warningReason a owl:DatatypeProperty ;
+  rdfs:domain ex:WarningEvent ;
+  rdfs:range xsd:string ;
+  rdfs:label "预警原因"@zh .
+
+ex:requiresTrafficControl a owl:DatatypeProperty ;
+  rdfs:domain ex:WarningEvent ;
+  rdfs:range xsd:boolean ;
+  rdfs:label "是否建议交通管控"@zh .
+
+ex:actionType a owl:DatatypeProperty ;
+  rdfs:domain ex:MaintenanceAction ;
+  rdfs:range xsd:string ;
+  rdfs:label "处置类型"@zh .
+
+ex:actionPriority a owl:DatatypeProperty ;
+  rdfs:domain ex:MaintenanceAction ;
+  rdfs:range xsd:string ;
+  rdfs:label "处置优先级"@zh .
+
+#################################################################
+# 4. Controlled Vocabulary / 枚举个体
+#################################################################
+
+ex:R0_Normal a ex:RiskAssessment ;
+  ex:riskLevel "R0 正常"@zh .
+
+ex:R1_Watch a ex:RiskAssessment ;
+  ex:riskLevel "R1 关注"@zh .
+
+ex:R2_Warning a ex:RiskAssessment ;
+  ex:riskLevel "R2 预警"@zh .
+
+ex:R3_High a ex:RiskAssessment ;
+  ex:riskLevel "R3 高风险"@zh .
+
+ex:R4_Critical a ex:RiskAssessment ;
+  ex:riskLevel "R4 极高风险"@zh .
+
+ex:Landslide a owl:NamedIndividual ;
+  rdfs:label "滑坡"@zh .
+
+ex:Collapse a owl:NamedIndividual ;
+  rdfs:label "塌陷"@zh .
+
+ex:UnevenSettlement a owl:NamedIndividual ;
+  rdfs:label "不均匀沉降"@zh .
+
+ex:EmbankmentSlip a owl:NamedIndividual ;
+  rdfs:label "路堤滑移"@zh .
+
+#################################################################
+# 5. SHACL Data Quality Shapes / 数据完整性约束
+#################################################################
+
+ex:RoadAssetRequiredFieldsShape a sh:NodeShape ;
+  sh:targetClass ex:RoadAsset ;
+  sh:property [
+    sh:path ex:stakeNo ;
+    sh:minCount 1 ;
+    sh:message "道路资产必须具备桩号信息。"@zh ;
+  ] ;
+  sh:property [
+    sh:path ex:geometry ;
+    sh:minCount 1 ;
+    sh:message "道路资产必须具备空间位置，用于叠加气象、InSAR、巡检和处置数据。"@zh ;
+  ] .
+
+ex:SettlementObservationShape a sh:NodeShape ;
+  sh:targetClass ex:SettlementObservation ;
+  sh:property [
+    sh:path ex:settlementMm ;
+    sh:minCount 1 ;
+    sh:datatype xsd:decimal ;
+  ] ;
+  sh:property [
+    sh:path ex:settlementRateMmPerDay ;
+    sh:minCount 1 ;
+    sh:datatype xsd:decimal ;
+  ] .
+
+#################################################################
+# 6. SHACL/SPARQL Risk Rules / 风险研判规则
+#################################################################
+
+ex:R4CriticalRiskRuleShape a sh:NodeShape ;
+  sh:targetClass ex:RoadAsset ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+      PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+      CONSTRUCT {
+        $this ex:hasRiskAssessment ?risk .
+        $this ex:hasWarningEvent ?warning .
+
+        ?risk a ex:RiskAssessment ;
+          ex:riskScore 92.0 ;
+          ex:riskLevel "R4 极高风险" ;
+          ex:predictedHazard "滑坡/塌陷/路基快速沉降" ;
+          ex:mainCause "强降雨触发 + 历史沉降异常 + InSAR形变异常 + 排水或地质脆弱" ;
+          ex:confidence 0.88 .
+
+        ?warning a ex:WarningEvent ;
+          ex:warningLevel "红色预警" ;
+          ex:warningReason "未来暴雨条件下，该对象存在滑坡、塌陷或快速沉降高风险。" ;
+          ex:requiresTrafficControl true .
+      }
+      WHERE {
+        $this ex:affectedByForecast ?forecast .
+        $this ex:hasSettlementObservation ?settlement .
+        $this ex:hasInSARObservation ?insar .
+
+        ?forecast ex:rain24hMm ?rain24h ;
+                  ex:rain72hMm ?rain72h .
+
+        ?settlement ex:settlementRateMmPerDay ?settleRate .
+        ?insar ex:losVelocityMmPerYear ?losVelocity ;
+               ex:deformationAcceleration ?accel .
+
+        OPTIONAL { $this ex:drainageCondition ?drainage . }
+        OPTIONAL { $this ex:soilType ?soil . }
+
+        FILTER (
+          (?rain24h >= 100 || ?rain72h >= 180) &&
+          (?settleRate >= 3.0 || ?losVelocity >= 20.0 || ?accel >= 0.60) &&
+          (
+            CONTAINS(STR(?drainage), "淤堵") ||
+            CONTAINS(STR(?drainage), "不良") ||
+            CONTAINS(STR(?drainage), "能力不足") ||
+            CONTAINS(STR(?soil), "软土") ||
+            CONTAINS(STR(?soil), "粉质黏土") ||
+            CONTAINS(STR(?soil), "残坡积")
+          )
+        )
+
+        BIND(IRI(CONCAT(STR($this), "/risk/R4")) AS ?risk)
+        BIND(IRI(CONCAT(STR($this), "/warning/red")) AS ?warning)
+      }
+    """ ;
+  ] .
+
+ex:R3HighRiskRuleShape a sh:NodeShape ;
+  sh:targetClass ex:RoadAsset ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+
+      CONSTRUCT {
+        $this ex:hasRiskAssessment ?risk .
+        $this ex:hasWarningEvent ?warning .
+
+        ?risk a ex:RiskAssessment ;
+          ex:riskScore 78.0 ;
+          ex:riskLevel "R3 高风险" ;
+          ex:predictedHazard "边坡滑移/路基不均匀沉降" ;
+          ex:mainCause "降雨入渗叠加既有沉降或形变发展" ;
+          ex:confidence 0.78 .
+
+        ?warning a ex:WarningEvent ;
+          ex:warningLevel "橙色预警" ;
+          ex:warningReason "未来强降雨条件下，存在边坡滑移或路基不均匀沉降风险。" ;
+          ex:requiresTrafficControl false .
+      }
+      WHERE {
+        $this ex:affectedByForecast ?forecast .
+        $this ex:hasSettlementObservation ?settlement .
+        $this ex:hasInSARObservation ?insar .
+
+        ?forecast ex:rain24hMm ?rain24h ;
+                  ex:rain72hMm ?rain72h .
+
+        ?settlement ex:settlementRateMmPerDay ?settleRate .
+        ?insar ex:losVelocityMmPerYear ?losVelocity .
+
+        FILTER (
+          (?rain24h >= 50 || ?rain72h >= 100) &&
+          (?settleRate >= 1.5 || ?losVelocity >= 12.0)
+        )
+
+        BIND(IRI(CONCAT(STR($this), "/risk/R3")) AS ?risk)
+        BIND(IRI(CONCAT(STR($this), "/warning/orange")) AS ?warning)
+      }
+    """ ;
+  ] .
+
+ex:SubgradeCollapseRiskRuleShape a sh:NodeShape ;
+  sh:targetClass ex:SubgradeSection ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+
+      CONSTRUCT {
+        $this ex:hasRiskAssessment ?risk .
+
+        ?risk a ex:RiskAssessment ;
+          ex:riskScore 85.0 ;
+          ex:riskLevel "R4 极高风险" ;
+          ex:predictedHazard "路基塌陷/路面沉陷" ;
+          ex:mainCause "累计沉降过大 + 暴雨入渗削弱路基承载力" ;
+          ex:confidence 0.82 .
+      }
+      WHERE {
+        $this ex:affectedByForecast ?forecast .
+        $this ex:hasSettlementObservation ?settlement .
+
+        ?forecast ex:rain24hMm ?rain24h .
+        ?settlement ex:settlementMm ?settlementMm ;
+                    ex:settlementRateMmPerDay ?settleRate .
+
+        FILTER (
+          ?rain24h >= 80 &&
+          (?settlementMm >= 30 || ?settleRate >= 2.5)
+        )
+
+        BIND(IRI(CONCAT(STR($this), "/risk/collapse")) AS ?risk)
+      }
+    """ ;
+  ] .
+
+ex:SlopeLandslideRiskRuleShape a sh:NodeShape ;
+  sh:targetClass ex:SlopeUnit ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+
+      CONSTRUCT {
+        $this ex:hasRiskAssessment ?risk .
+
+        ?risk a ex:RiskAssessment ;
+          ex:riskScore 90.0 ;
+          ex:riskLevel "R4 极高风险" ;
+          ex:predictedHazard "边坡滑坡" ;
+          ex:mainCause "强降雨入渗 + 坡体形变加速 + 排水失效" ;
+          ex:confidence 0.86 .
+      }
+      WHERE {
+        $this ex:affectedByForecast ?forecast .
+        $this ex:hasInSARObservation ?insar .
+
+        ?forecast ex:rain24hMm ?rain24h ;
+                  ex:rain72hMm ?rain72h .
+
+        ?insar ex:losVelocityMmPerYear ?losVelocity ;
+               ex:deformationAcceleration ?accel .
+
+        OPTIONAL { $this ex:drainageCondition ?drainage . }
+
+        FILTER (
+          (?rain24h >= 80 || ?rain72h >= 150) &&
+          (?losVelocity >= 18 || ?accel >= 0.5) &&
+          (
+            !BOUND(?drainage) ||
+            CONTAINS(STR(?drainage), "淤堵") ||
+            CONTAINS(STR(?drainage), "不良") ||
+            CONTAINS(STR(?drainage), "能力不足")
+          )
+        )
+
+        BIND(IRI(CONCAT(STR($this), "/risk/landslide")) AS ?risk)
+      }
+    """ ;
+  ] .
+
+#################################################################
+# 7. Maintenance Recommendation Rules / 养护处置推荐规则
+#################################################################
+
+ex:EmergencyMaintenanceRuleShape a sh:NodeShape ;
+  sh:targetClass ex:WarningEvent ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+
+      CONSTRUCT {
+        $this ex:hasMaintenanceAction ?action .
+
+        ?action a ex:MaintenanceAction ;
+          ex:actionType "现场核查、临时交通管控、清排水、布设裂缝/位移监测" ;
+          ex:actionPriority "一级优先" .
+      }
+      WHERE {
+        $this ex:warningLevel "红色预警" .
+        BIND(IRI(CONCAT(STR($this), "/action/emergency")) AS ?action)
+      }
+    """ ;
+  ] .
+
+ex:HighRiskMaintenanceRuleShape a sh:NodeShape ;
+  sh:targetClass ex:WarningEvent ;
+  sh:rule [
+    a sh:SPARQLRule ;
+    sh:construct """
+      PREFIX ex: <https://ontology.example.com/highway-risk#>
+
+      CONSTRUCT {
+        $this ex:hasMaintenanceAction ?action .
+
+        ?action a ex:MaintenanceAction ;
+          ex:actionType "雨前排水复核、雨中加密巡查、雨后沉降复测" ;
+          ex:actionPriority "二级优先" .
+      }
+      WHERE {
+        $this ex:warningLevel "橙色预警" .
+        BIND(IRI(CONCAT(STR($this), "/action/high-risk")) AS ?action)
+      }
+    """ ;
+  ] .
+
+#################################################################
+# 8. Causal Graph Model / 因果图模型
+#################################################################
+
+ex:CausalNode a owl:Class ;
+  rdfs:label "因果节点"@zh .
+
+ex:CausalEdge a owl:Class ;
+  rdfs:label "因果边"@zh .
+
+ex:HazardFactor a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "致灾因子"@zh .
+
+ex:ConditionFactor a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "孕灾条件"@zh .
+
+ex:ProcessFactor a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "演化过程"@zh .
+
+ex:AssetState a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "工程状态"@zh .
+
+ex:HazardOutcome a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "灾害结果"@zh .
+
+ex:Intervention a owl:Class ;
+  rdfs:subClassOf ex:CausalNode ;
+  rdfs:label "干预动作"@zh .
+
+ex:fromNode a owl:ObjectProperty ;
+  rdfs:domain ex:CausalEdge ;
+  rdfs:range ex:CausalNode ;
+  rdfs:label "因果边起点"@zh .
+
+ex:toNode a owl:ObjectProperty ;
+  rdfs:domain ex:CausalEdge ;
+  rdfs:range ex:CausalNode ;
+  rdfs:label "因果边终点"@zh .
+
+ex:causes a owl:ObjectProperty ;
+  rdfs:domain ex:CausalNode ;
+  rdfs:range ex:CausalNode ;
+  rdfs:label "导致"@zh .
+
+ex:mitigates a owl:ObjectProperty ;
+  rdfs:domain ex:Intervention ;
+  rdfs:range ex:CausalNode ;
+  rdfs:label "缓解/抑制"@zh .
+
+ex:amplifies a owl:ObjectProperty ;
+  rdfs:domain ex:CausalNode ;
+  rdfs:range ex:CausalNode ;
+  rdfs:label "放大影响"@zh .
+
+ex:edgeWeight a owl:DatatypeProperty ;
+  rdfs:domain ex:CausalEdge ;
+  rdfs:range xsd:decimal ;
+  rdfs:label "因果强度权重"@zh .
+
+ex:effectDirection a owl:DatatypeProperty ;
+  rdfs:domain ex:CausalEdge ;
+  rdfs:range xsd:string ;
+  rdfs:label "影响方向"@zh .
+
+ex:evidenceSource a owl:DatatypeProperty ;
+  rdfs:domain ex:CausalEdge ;
+  rdfs:range xsd:string ;
+  rdfs:label "证据来源"@zh .
+
+#################################################################
+# 9. Causal Nodes / 因果节点
+#################################################################
+
+ex:HeavyRainfall a ex:HazardFactor ;
+  rdfs:label "暴雨降雨"@zh .
+
+ex:ShortDurationRainstorm a ex:HazardFactor ;
+  rdfs:label "短历时强降雨"@zh .
+
+ex:AntecedentRainfall a ex:HazardFactor ;
+  rdfs:label "前期累计降雨"@zh .
+
+ex:SurfaceRunoff a ex:ProcessFactor ;
+  rdfs:label "坡面径流增强"@zh .
+
+ex:RainfallInfiltration a ex:ProcessFactor ;
+  rdfs:label "降雨入渗"@zh .
+
+ex:DrainageFailure a ex:ConditionFactor ;
+  rdfs:label "排水失效/边沟淤堵"@zh .
+
+ex:SoilSaturation a ex:ProcessFactor ;
+  rdfs:label "土体饱和度上升"@zh .
+
+ex:PoreWaterPressureRise a ex:ProcessFactor ;
+  rdfs:label "孔隙水压力上升"@zh .
+
+ex:ShearStrengthReduction a ex:ProcessFactor ;
+  rdfs:label "抗剪强度下降"@zh .
+
+ex:SoftSoilCompression a ex:ConditionFactor ;
+  rdfs:label "软土压缩性高"@zh .
+
+ex:WeakGeology a ex:ConditionFactor ;
+  rdfs:label "软弱地质/残坡积土"@zh .
+
+ex:SlopeToeErosion a ex:ProcessFactor ;
+  rdfs:label "坡脚冲刷"@zh .
+
+ex:SubgradeBearingLoss a ex:ProcessFactor ;
+  rdfs:label "路基承载力下降"@zh .
+
+ex:InSARAcceleration a ex:AssetState ;
+  rdfs:label "InSAR形变加速"@zh .
+
+ex:HistoricalSettlementTrend a ex:AssetState ;
+  rdfs:label "历史沉降持续发展"@zh .
+
+ex:PavementCracking a ex:AssetState ;
+  rdfs:label "路面裂缝/错台"@zh .
+
+ex:SlopeInstability a ex:HazardOutcome ;
+  rdfs:label "边坡失稳"@zh .
+
+ex:LandslideOutcome a ex:HazardOutcome ;
+  rdfs:label "滑坡"@zh .
+
+ex:CollapseOutcome a ex:HazardOutcome ;
+  rdfs:label "塌陷"@zh .
+
+ex:UnevenSettlementOutcome a ex:HazardOutcome ;
+  rdfs:label "路基不均匀沉降"@zh .
+
+#################################################################
+# 10. Intervention Nodes / 干预动作节点
+#################################################################
+
+ex:DoDrainageClearing a ex:Intervention ;
+  rdfs:label "do(清排水)"@zh .
+
+ex:DoSlopeSupport a ex:Intervention ;
+  rdfs:label "do(边坡支护)"@zh .
+
+ex:DoTrafficControl a ex:Intervention ;
+  rdfs:label "do(临时交通管控)"@zh .
+
+ex:DoEmergencyInspection a ex:Intervention ;
+  rdfs:label "do(现场应急核查)"@zh .
+
+ex:DoMonitoringDensification a ex:Intervention ;
+  rdfs:label "do(加密位移/裂缝监测)"@zh .
+
+#################################################################
+# 11. Causal Edges / 因果边
+#################################################################
+
+ex:Edge_Rain_Infiltration a ex:CausalEdge ;
+  ex:fromNode ex:HeavyRainfall ;
+  ex:toNode ex:RainfallInfiltration ;
+  ex:edgeWeight 0.85 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "气象预报/实况降雨" .
+
+ex:Edge_Rain_Runoff a ex:CausalEdge ;
+  ex:fromNode ex:ShortDurationRainstorm ;
+  ex:toNode ex:SurfaceRunoff ;
+  ex:edgeWeight 0.80 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "短历时雨强" .
+
+ex:Edge_Antecedent_Saturation a ex:CausalEdge ;
+  ex:fromNode ex:AntecedentRainfall ;
+  ex:toNode ex:SoilSaturation ;
+  ex:edgeWeight 0.78 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "72h累计降雨/前期雨量" .
+
+ex:Edge_Drainage_Infiltration a ex:CausalEdge ;
+  ex:fromNode ex:DrainageFailure ;
+  ex:toNode ex:RainfallInfiltration ;
+  ex:edgeWeight 0.72 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "巡检/养护记录" .
+
+ex:Edge_Infiltration_Saturation a ex:CausalEdge ;
+  ex:fromNode ex:RainfallInfiltration ;
+  ex:toNode ex:SoilSaturation ;
+  ex:edgeWeight 0.82 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "水文地质机理" .
+
+ex:Edge_Saturation_PorePressure a ex:CausalEdge ;
+  ex:fromNode ex:SoilSaturation ;
+  ex:toNode ex:PoreWaterPressureRise ;
+  ex:edgeWeight 0.80 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "岩土机理" .
+
+ex:Edge_PorePressure_ShearStrength a ex:CausalEdge ;
+  ex:fromNode ex:PoreWaterPressureRise ;
+  ex:toNode ex:ShearStrengthReduction ;
+  ex:edgeWeight 0.86 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "岩土力学" .
+
+ex:Edge_ShearStrength_SlopeInstability a ex:CausalEdge ;
+  ex:fromNode ex:ShearStrengthReduction ;
+  ex:toNode ex:SlopeInstability ;
+  ex:edgeWeight 0.90 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "边坡稳定性分析" .
+
+ex:Edge_SlopeInstability_Landslide a ex:CausalEdge ;
+  ex:fromNode ex:SlopeInstability ;
+  ex:toNode ex:LandslideOutcome ;
+  ex:edgeWeight 0.88 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "灾害机理/历史案例" .
+
+ex:Edge_SoftSoil_SubgradeLoss a ex:CausalEdge ;
+  ex:fromNode ex:SoftSoilCompression ;
+  ex:toNode ex:SubgradeBearingLoss ;
+  ex:edgeWeight 0.76 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "地质勘察/软土分布" .
+
+ex:Edge_SubgradeLoss_Settlement a ex:CausalEdge ;
+  ex:fromNode ex:SubgradeBearingLoss ;
+  ex:toNode ex:UnevenSettlementOutcome ;
+  ex:edgeWeight 0.84 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "沉降监测/路基病害记录" .
+
+ex:Edge_SubgradeLoss_Collapse a ex:CausalEdge ;
+  ex:fromNode ex:SubgradeBearingLoss ;
+  ex:toNode ex:CollapseOutcome ;
+  ex:edgeWeight 0.70 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "塌陷病害记录" .
+
+ex:Edge_InSAR_SlopeInstability a ex:CausalEdge ;
+  ex:fromNode ex:InSARAcceleration ;
+  ex:toNode ex:SlopeInstability ;
+  ex:edgeWeight 0.82 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "Sentinel-1 InSAR时序形变" .
+
+ex:Edge_HistoricalSettlement_SubgradeLoss a ex:CausalEdge ;
+  ex:fromNode ex:HistoricalSettlementTrend ;
+  ex:toNode ex:SubgradeBearingLoss ;
+  ex:edgeWeight 0.78 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "历史沉降时序" .
+
+ex:Edge_ToeErosion_SlopeInstability a ex:CausalEdge ;
+  ex:fromNode ex:SlopeToeErosion ;
+  ex:toNode ex:SlopeInstability ;
+  ex:edgeWeight 0.70 ;
+  ex:effectDirection "positive" ;
+  ex:evidenceSource "现场巡检/坡脚冲刷识别" .
+
+#################################################################
+# 12. Intervention Effects / do 运算干预边
+#################################################################
+
+ex:DoDrainageClearing ex:mitigates ex:DrainageFailure, ex:RainfallInfiltration ;
+  rdfs:comment "清理边沟、截水沟、涵洞后，降低坡面汇水和入渗强度。"@zh .
+
+ex:DoSlopeSupport ex:mitigates ex:SlopeInstability, ex:LandslideOutcome ;
+  rdfs:comment "锚杆、框架梁、抗滑桩、坡脚反压等工程措施降低失稳概率。"@zh .
+
+ex:DoTrafficControl ex:mitigates ex:CollapseOutcome, ex:UnevenSettlementOutcome ;
+  rdfs:comment "临时限速、封闭重车道、交通分流可降低荷载扰动和事故后果。"@zh .
+
+ex:DoEmergencyInspection ex:mitigates ex:LandslideOutcome, ex:CollapseOutcome ;
+  rdfs:comment "现场核查裂缝、涌水、鼓胀、错台等征兆，提升风险确认速度。"@zh .
+
+ex:DoMonitoringDensification ex:mitigates ex:InSARAcceleration ;
+  rdfs:comment "加密GNSS、裂缝计、雨量计、孔压计，可降低不确定性和漏报风险。"@zh .
+
+#################################################################
+# 13. Example Dynamic Objects / 示例动态对象
+#################################################################
+
+ex:SlopeUnit_G56_K128_450 a ex:SlopeUnit ;
+  ex:stakeNo "K128+450" ;
+  ex:soilType "粉质黏土/残坡积土" ;
+  ex:drainageCondition "边沟淤堵，坡脚汇水" ;
+  ex:geometry "POINT(120.105 30.218)"^^geo:wktLiteral .
+
+ex:Settlement_G56_K128_450_20260702 a ex:SettlementObservation ;
+  ex:observedAt "2026-07-02T08:00:00+08:00"^^xsd:dateTime ;
+  ex:settlementMm 36.5 ;
+  ex:settlementRateMmPerDay 3.2 .
+
+ex:InSAR_G56_K128_450_20260702 a ex:InSARObservation ;
+  ex:observedAt "2026-07-02T08:00:00+08:00"^^xsd:dateTime ;
+  ex:losVelocityMmPerYear 22.4 ;
+  ex:deformationAcceleration 0.68 .
+
+ex:RainForecast_20260702_001 a ex:RainfallForecast ;
+  ex:forecastStart "2026-07-02T20:00:00+08:00"^^xsd:dateTime ;
+  ex:rain24hMm 95.0 ;
+  ex:rain72hMm 180.0 ;
+  ex:rainstormLevel "暴雨-大暴雨"@zh .
+
+ex:RiskAssessment_G56_K128_450_001 a ex:RiskAssessment ;
+  ex:riskScore 88.5 ;
+  ex:riskLevel "R4 极高风险"@zh ;
+  ex:predictedHazard "滑坡/路基不均匀沉降"@zh ;
+  ex:mainCause "历史沉降持续发展 + 暴雨入渗 + 排水失效"@zh ;
+  ex:confidence 0.86 .
+
+ex:SlopeUnit_G56_K128_450
+  ex:hasSettlementObservation ex:Settlement_G56_K128_450_20260702 ;
+  ex:hasInSARObservation ex:InSAR_G56_K128_450_20260702 ;
+  ex:affectedByForecast ex:RainForecast_20260702_001 ;
+  ex:hasRiskAssessment ex:RiskAssessment_G56_K128_450_001 .

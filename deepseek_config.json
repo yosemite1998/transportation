@@ -1,0 +1,11 @@
+{
+  "provider": "deepseek",
+  "base_url": "https://api.deepseek.com",
+  "chat_completions_path": "/chat/completions",
+  "model": "deepseek-v4-flash",
+  "api_key": "sk-02f43af80a8d4ec08fffa8019b57c423",
+  "temperature": 0.2,
+  "max_tokens": 1600,
+  "timeout_seconds": 45,
+  "use_mock_when_key_missing": true
+}
