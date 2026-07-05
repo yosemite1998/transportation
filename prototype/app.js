@@ -14,8 +14,12 @@ const state = {
   riskFilter: "all",
   opticalVisible: true,
   sarVisible: false,
+  weatherVisible: false,
+  waterloggingVisible: false,
   riskVisible: false,
   objectPopupOpen: false,
+  waterPopupOpen: false,
+  selectedWaterlogging: null,
   sarOpacity: 0.58,
   viewBox: { x: 0, y: 0, w: 1000, h: 700 },
   drag: null,
@@ -39,12 +43,17 @@ const warningColors = {
 const INSAR_WINDOW_DAYS = 90;
 const MAP_VIEW_ASPECT = 1000 / 700;
 
-const cityCoords = {
+const weatherAreaCoords = {
   杭州市: [120.16, 30.25],
   临安: [119.72, 30.23],
   临安区: [119.72, 30.23],
   余杭: [120.3, 30.42],
   余杭区: [120.3, 30.42],
+  萧山: [120.27, 30.17],
+  萧山区: [120.27, 30.17],
+  西湖区: [120.13, 30.26],
+  富阳: [119.95, 30.05],
+  富阳区: [119.95, 30.05],
   湖州市: [120.09, 30.89],
   德清: [120.08, 30.54],
   德清县: [120.08, 30.54],
@@ -59,8 +68,67 @@ const cityCoords = {
 const riskRank = { R0: 0, R1: 1, R2: 2, R3: 3, R4: 4 };
 const $ = (id) => document.getElementById(id);
 
+const waterloggingDetections = [
+  {
+    id: "WL-G56-K128-380",
+    route: "杭瑞高速",
+    stake: "K128+380",
+    position: [120.0415, 30.2388],
+    areaSqm: 1260,
+    depthCm: 18,
+    lane: "右幅应急车道-外侧行车道",
+    confidence: 0.86,
+    relatedWeather: "暴雨红色预警",
+    sarScene: "Sentinel-1 IW GRD VV/VH",
+    detectedAt: "2026-07-05 08:20",
+    recommendation: "临时封闭外侧车道，安排排水车和边沟清淤，雨中每30分钟复核积水边界。",
+  },
+  {
+    id: "WL-S14-K84-310",
+    route: "杭长高速",
+    stake: "K84+310",
+    position: [120.1016, 30.1492],
+    areaSqm: 820,
+    depthCm: 12,
+    lane: "半填半挖外侧路肩",
+    confidence: 0.79,
+    relatedWeather: "暴雨橙色预警",
+    sarScene: "Sentinel-1 IW GRD VV/VH",
+    detectedAt: "2026-07-05 08:24",
+    recommendation: "开启路肩导排，巡查护栏基础外倾和边沟倒灌情况。",
+  },
+  {
+    id: "WL-G60-K153-720",
+    route: "沪昆高速",
+    stake: "K153+720",
+    position: [120.2842, 30.0984],
+    areaSqm: 1740,
+    depthCm: 22,
+    lane: "匝道汇流区及路肩",
+    confidence: 0.88,
+    relatedWeather: "暴雨橙色预警",
+    sarScene: "Sentinel-1 IW GRD VV/VH",
+    detectedAt: "2026-07-05 08:18",
+    recommendation: "优先清理涵洞出水口，必要时匝道限速并布设水深警示。",
+  },
+  {
+    id: "WL-G2504-K86-410",
+    route: "杭州绕城高速",
+    stake: "K86+410",
+    position: [120.2028, 30.3902],
+    areaSqm: 610,
+    depthCm: 9,
+    lane: "中央分隔带邻近车道",
+    confidence: 0.74,
+    relatedWeather: "雷雨大风黄色预警",
+    sarScene: "Sentinel-1 IW GRD VV/VH",
+    detectedAt: "2026-07-05 08:31",
+    recommendation: "排查中央分隔带泄水孔，雨后复测低洼段路面高程。",
+  },
+];
+
 Promise.all([
-  fetch("./data/prototype-data.json").then((res) => res.json()),
+  fetch("./api/prototype-data").then((res) => res.json()),
   fetch("./data/optical-basemap.json").then((res) => res.json()).catch(() => ({ basemap: null })),
   fetch("./data/sar-overlays.json").then((res) => res.json()).catch(() => ({ overlays: [] })),
   fetch("./api/weather/snapshot").then((res) => res.json()).catch(() => null),
@@ -77,7 +145,7 @@ Promise.all([
     state.ontologyText = ontologyText;
     state.decisionContext = decisionContext;
     state.selected = sarCoveredUnits()[0] || data.slopeUnits[0];
-    state.objectPopupOpen = isHighRiskUnit(state.selected);
+    state.objectPopupOpen = false;
     initControls();
     renderAll();
   })
@@ -101,7 +169,7 @@ function initControls() {
   $("riskFilter").addEventListener("change", (event) => {
     state.riskFilter = event.target.value;
     if (state.riskFilter !== "all") {
-      setRiskMode(true);
+      setSlopeRiskMode(true);
     }
     const first = filteredUnits()[0];
     if (first) state.selected = first;
@@ -114,12 +182,26 @@ function initControls() {
   });
 
   $("sarToggle").addEventListener("change", (event) => {
-    setRiskMode(event.target.checked);
+    state.sarVisible = event.target.checked;
     renderAll();
   });
 
+  $("weatherToggle").addEventListener("change", (event) => {
+    state.weatherVisible = event.target.checked;
+    renderMap();
+  });
+
+  $("waterloggingToggle").addEventListener("change", (event) => {
+    state.waterloggingVisible = event.target.checked;
+    if (!state.waterloggingVisible) {
+      state.waterPopupOpen = false;
+      state.selectedWaterlogging = null;
+    }
+    renderMap();
+  });
+
   $("riskToggle").addEventListener("change", (event) => {
-    setRiskMode(event.target.checked);
+    setSlopeRiskMode(event.target.checked);
     renderAll();
   });
 
@@ -143,12 +225,18 @@ function initControls() {
     state.viewBox = { x: 0, y: 0, w: 1000, h: 700 };
     state.opticalVisible = true;
     state.sarVisible = false;
+    state.weatherVisible = false;
+    state.waterloggingVisible = false;
     state.riskVisible = false;
     state.objectPopupOpen = false;
+    state.waterPopupOpen = false;
+    state.selectedWaterlogging = null;
     $("routeFilter").value = "all";
     $("riskFilter").value = "all";
     $("opticalToggle").checked = true;
     $("sarToggle").checked = false;
+    $("weatherToggle").checked = false;
+    $("waterloggingToggle").checked = false;
     $("riskToggle").checked = false;
     state.selected = sarCoveredUnits()[0] || state.data.slopeUnits[0];
     renderAll();
@@ -160,11 +248,13 @@ function initControls() {
     try {
       state.weather = await fetch("./api/weather/collect", { method: "POST" }).then((res) => res.json());
     } finally {
-      $("collectWeather").textContent = "采集";
+      $("collectWeather").textContent = "实时手动采集";
       $("collectWeather").disabled = false;
       renderAll();
     }
   });
+  $("simulateWeather").addEventListener("click", simulateWeatherScenario);
+  $("toggleAutoWeather").addEventListener("click", toggleWeatherAutomation);
 
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => activateTab(tab.dataset.tab));
@@ -197,23 +287,21 @@ function activateTab(tabName) {
   $(`${tabName}Panel`).classList.add("active");
   document.body.classList.toggle("ontology-mode", tabName === "ontology");
   document.body.classList.toggle("decision-mode", tabName === "decision");
+  document.body.classList.toggle("weather-mode", tabName === "weather");
   if (tabName === "ontology") {
     renderOntologyPanel();
+  }
+  if (tabName === "weather") {
+    renderWeatherPanel();
   }
   if (tabName === "decision") {
     renderDecisionPanel();
   }
 }
 
-function setRiskMode(enabled) {
+function setSlopeRiskMode(enabled) {
   state.riskVisible = enabled;
-  if (enabled) {
-    state.sarVisible = true;
-  } else {
-    state.sarVisible = false;
-  }
   $("riskToggle").checked = state.riskVisible;
-  $("sarToggle").checked = state.sarVisible;
 }
 
 function renderAll() {
@@ -224,7 +312,6 @@ function renderAll() {
   renderEvidence();
   renderWeatherPanel();
   renderScenario();
-  renderDataInventory();
   renderOntologyPanel();
   renderDecisionPanel();
   renderDetailBand();
@@ -299,7 +386,6 @@ function renderMap() {
     })
     .join("");
 
-  const weatherLayer = state.riskVisible ? renderWeatherPulses(bounds) : "";
   const markers = state.riskVisible
     ? units
     .map((unit) => {
@@ -311,7 +397,9 @@ function renderMap() {
     })
     .join("")
     : "";
-  const riskOverlay = state.riskVisible ? `<g clip-path="url(#sarCoverageClip)">${weatherLayer}${markers}</g>` : "";
+  const riskOverlay = state.riskVisible ? `<g clip-path="url(#sarCoverageClip)">${markers}</g>` : "";
+  const weatherOverlay = state.weatherVisible ? renderWeatherMapLayer(bounds) : "";
+  const waterloggingOverlay = state.waterloggingVisible ? renderWaterloggingLayer(bounds) : "";
   const selectedAnchor = state.objectPopupOpen ? renderSelectedMapAnchor(bounds) : "";
 
   const labels = state.data.routeSummary.slice(0, 7).map((route, index) => {
@@ -321,7 +409,7 @@ function renderMap() {
     return `<text class="map-label" x="${x + 9}" y="${y - 9 - index * 2}">${escapeHtml(route.name)}</text>`;
   });
 
-  svg.innerHTML = `${sarClipPath}${opticalLayer}${sarLayer}${routeLines}${riskOverlay}${labels.join("")}${selectedAnchor}`;
+  svg.innerHTML = `${sarClipPath}${opticalLayer}${sarLayer}${routeLines}${weatherOverlay}${waterloggingOverlay}${riskOverlay}${labels.join("")}${selectedAnchor}`;
   svg.querySelectorAll(".risk-marker").forEach((marker) => {
     marker.addEventListener("click", () => {
       state.selected = state.data.slopeUnits.find((unit) => unit.id === marker.dataset.unit);
@@ -332,8 +420,20 @@ function renderMap() {
       renderAll();
     });
   });
+  svg.querySelectorAll(".waterlogging-marker").forEach((marker) => {
+    marker.addEventListener("click", () => {
+      const item = waterloggingDetections.find((detection) => detection.id === marker.dataset.waterlogging);
+      if (!item) return;
+      state.selectedWaterlogging = item;
+      state.waterPopupOpen = true;
+      state.objectPopupOpen = false;
+      focusMapPoint(item.position, 0.2);
+      renderMap();
+    });
+  });
   renderMapStatus();
   renderMapObjectPopup(bounds);
+  renderMapWaterPopup(bounds);
 }
 
 function initMapInteractions() {
@@ -349,7 +449,7 @@ function initMapInteractions() {
   );
 
   svg.addEventListener("pointerdown", (event) => {
-    if (event.target.classList.contains("risk-marker")) return;
+    if (event.target.classList.contains("risk-marker") || event.target.classList.contains("waterlogging-marker")) return;
     svg.setPointerCapture(event.pointerId);
     state.drag = {
       id: event.pointerId,
@@ -413,7 +513,12 @@ function zoomAtSvgPoint(px, py, factor) {
 
 function focusSelected(scale = 0.26) {
   if (!state.selected) return;
-  const [x, y] = project(state.selected.position, getDisplayBounds());
+  focusMapPoint(state.selected.position, scale);
+}
+
+function focusMapPoint(point, scale = 0.26) {
+  if (!point) return;
+  const [x, y] = project(point, getDisplayBounds());
   const nextW = 1000 * scale;
   const nextH = nextW * 0.7;
   state.viewBox = clampViewBox({
@@ -441,7 +546,9 @@ function renderMapStatus() {
   const layers = [
     state.opticalVisible ? "可见光" : "",
     state.sarVisible ? "SAR" : "",
-    state.riskVisible ? "风险节点" : "",
+    state.weatherVisible ? "气象风险" : "",
+    state.waterloggingVisible ? "路面积水" : "",
+    state.riskVisible ? "边坡风险点" : "",
   ].filter(Boolean).join(" / ");
   $("mapStatus").textContent = `Zoom ${zoom}x · ${layers || "道路"} · 滚轮缩放 / 拖拽平移`;
 }
@@ -451,20 +558,89 @@ function getDisplayBounds() {
   return coverBounds(state.optical.bounds, MAP_VIEW_ASPECT);
 }
 
-function renderWeatherPulses(bounds) {
-  if (!state.weather?.warnings?.length) return "";
-  return state.weather.warnings
-    .slice(0, 8)
+function renderWeatherMapLayer(bounds) {
+  const warnings = state.weather?.warnings || [];
+  if (!warnings.length) return "";
+  const placed = new Map();
+  const markers = warnings
+    .slice(0, 12)
     .map((warning, index) => {
-      const coord = coordForWarning(warning);
-      if (!coord) return "";
-      if (!isPointInSarCoverage(coord)) return "";
-      const [x, y] = project(coord, bounds);
-      const cls = warning.level === "红色" ? "red" : warning.level === "橙色" ? "orange" : "";
-      const radius = 13 + Math.min(20, warning.slopeRiskBoost || 8);
-      return `<circle class="weather-pulse ${cls}" style="transform-origin:${x}px ${y}px; animation-delay:${index * 0.18}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}"></circle>`;
+      const coord = weatherCoordForWarning(warning);
+      if (!coord || !pointInBounds(coord, bounds)) return "";
+      const key = coord.map((value) => value.toFixed(3)).join(",");
+      const repeat = placed.get(key) || 0;
+      placed.set(key, repeat + 1);
+      const [baseX, baseY] = project(coord, bounds);
+      const [x, y] = offsetWeatherMarkerFromRisk(baseX, baseY, warning, repeat, bounds);
+      const color = warningColors[warning.level] || "#2f6fba";
+      const title = `${warning.warning_type || "气象"}${warning.level || ""}`;
+      return `
+        <g class="weather-map-marker" style="--weather-color:${color}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+          <title>${escapeHtml(warning.title || title)}</title>
+          <circle class="weather-map-halo" r="${22 + Math.min(12, Number(warning.slopeRiskBoost || 0) / 2)}"></circle>
+          <path class="weather-cloud" d="M-18,2 C-18,-7 -11,-13 -3,-11 C1,-19 15,-16 17,-5 C25,-3 26,11 14,12 H-13 C-24,12 -26,4 -18,2Z"></path>
+          <line class="weather-rain rain-a" x1="-10" y1="17" x2="-15" y2="28"></line>
+          <line class="weather-rain rain-b" x1="0" y1="18" x2="-5" y2="31"></line>
+          <line class="weather-rain rain-c" x1="10" y1="17" x2="5" y2="28"></line>
+          <text class="weather-map-label" x="0" y="45">${escapeHtml(shortWeatherLabel(warning, index))}</text>
+        </g>`;
     })
     .join("");
+  return `<g class="weather-map-layer">${markers}</g>`;
+}
+
+function renderWaterloggingLayer(bounds) {
+  const markers = waterloggingDetections
+    .filter((item) => pointInBounds(item.position, bounds))
+    .map((item) => {
+      const [x, y] = project(item.position, bounds);
+      const size = 15 + Math.min(9, item.areaSqm / 260);
+      const selected = state.selectedWaterlogging?.id === item.id ? " selected" : "";
+      const points = `${x.toFixed(1)},${(y - size).toFixed(1)} ${(x - size * 0.92).toFixed(1)},${(y + size * 0.72).toFixed(1)} ${(x + size * 0.92).toFixed(1)},${(y + size * 0.72).toFixed(1)}`;
+      return `
+        <g class="waterlogging-group">
+          <polygon class="waterlogging-marker${selected}" data-waterlogging="${escapeAttr(item.id)}" points="${points}"></polygon>
+          <text class="waterlogging-label" x="${x.toFixed(1)}" y="${(y + size + 15).toFixed(1)}">${escapeHtml(item.areaSqm)}m²</text>
+        </g>`;
+    })
+    .join("");
+  return `<g class="waterlogging-layer">${markers}</g>`;
+}
+
+function weatherCoordForWarning(warning) {
+  const coord = warning.form_data?.mapCoord;
+  if (Array.isArray(coord) && coord.length >= 2) return [Number(coord[0]), Number(coord[1])];
+  const text = `${warning.area || ""}${warning.title || ""}${warning.content || ""}`;
+  const exact = Object.keys(weatherAreaCoords)
+    .sort((a, b) => b.length - a.length)
+    .find((name) => text.includes(name));
+  if (exact) return weatherAreaCoords[exact];
+  return weatherAreaCoords["杭州市"];
+}
+
+function offsetWeatherMarkerFromRisk(baseX, baseY, warning, repeat, bounds) {
+  const linkedAsset = warning.form_data?.linkedRiskAsset;
+  const riskUnits = state.data?.slopeUnits || [];
+  const linked = linkedAsset ? riskUnits.find((unit) => unit.id === linkedAsset) : null;
+  const nearby = linked || riskUnits.find((unit) => {
+    const [rx, ry] = project(unit.position, bounds);
+    return Math.hypot(rx - baseX, ry - baseY) < 34;
+  });
+  let x = baseX + (repeat % 3) * 34 - (repeat ? 17 : 0);
+  let y = baseY - Math.floor(repeat / 3) * 36;
+  if (nearby) {
+    const direction = linkedAsset ? 1 : repeat % 2 ? -1 : 1;
+    x += 46 * direction;
+    y -= 32;
+  }
+  return [x, y];
+}
+
+function shortWeatherLabel(warning, index) {
+  const type = warning.warning_type || "预警";
+  const level = warning.level || "";
+  if (type.length + level.length <= 5) return `${type}${level}`;
+  return `${type.slice(0, 2)}${level || index + 1}`;
 }
 
 function renderSelectedMapAnchor(bounds) {
@@ -513,7 +689,7 @@ function renderMapObjectPopup(bounds) {
     <div class="risk-callout-card">
       <div class="callout-head">
         <div>
-          <span>当前高风险对象</span>
+          <span>当前高风险路段</span>
           <b>${escapeHtml(unit.id)} · ${escapeHtml(unit.stake)}</b>
         </div>
         <div class="callout-actions">
@@ -549,6 +725,53 @@ function renderMapObjectPopup(bounds) {
   });
 }
 
+function renderMapWaterPopup(bounds) {
+  const popup = $("mapWaterPopup");
+  const item = state.selectedWaterlogging;
+  if (!popup || !state.waterPopupOpen || !item || !state.waterloggingVisible || !pointInBounds(item.position, bounds)) {
+    if (popup) popup.innerHTML = "";
+    return;
+  }
+
+  const [px, py] = project(item.position, bounds);
+  const screenPoint = svgPointToMapPixels(px, py);
+  if (!screenPoint) {
+    popup.innerHTML = "";
+    return;
+  }
+
+  const position = fitPopupPosition(screenPoint.x, screenPoint.y, popup, 386, 390);
+  popup.style.left = `${position.x}px`;
+  popup.style.top = `${position.y}px`;
+  popup.classList.toggle("anchor-left", position.anchor === "left");
+  popup.classList.toggle("anchor-right", position.anchor === "right");
+  popup.style.setProperty("--anchor-y", `${Math.round(screenPoint.y - position.y)}px`);
+  popup.innerHTML = `
+    <article class="waterlogging-card">
+      <div class="waterlogging-head">
+        <div>
+          <span>SAR路面积水识别</span>
+          <b>${escapeHtml(item.route)} ${escapeHtml(item.stake)}</b>
+        </div>
+        <button type="button" class="callout-close" id="closeWaterPopup" aria-label="关闭路面积水弹窗">×</button>
+      </div>
+      <img class="waterlogging-image" src="./assets/weather/sar_flood_water_extent.jpg" alt="SAR积水识别示意图" />
+      <div class="waterlogging-grid">
+        <span>积水面积<b>${Number(item.areaSqm).toLocaleString("zh-CN")} m²</b></span>
+        <span>估计水深<b>${item.depthCm} cm</b></span>
+        <span>识别置信度<b>${Math.round(item.confidence * 100)}%</b></span>
+        <span>关联天气<b>${escapeHtml(item.relatedWeather)}</b></span>
+        <span>车道位置<b>${escapeHtml(item.lane)}</b></span>
+        <span>SAR场景<b>${escapeHtml(item.sarScene)}</b></span>
+      </div>
+      <p>${escapeHtml(item.detectedAt)} 识别；${escapeHtml(item.recommendation)}</p>
+    </article>`;
+  $("closeWaterPopup")?.addEventListener("click", () => {
+    state.waterPopupOpen = false;
+    renderMap();
+  });
+}
+
 function svgPointToMapPixels(x, y) {
   const svg = $("riskMap");
   const rect = svg.getBoundingClientRect();
@@ -562,10 +785,9 @@ function svgPointToMapPixels(x, y) {
   };
 }
 
-function fitPopupPosition(x, y, popup) {
+function fitPopupPosition(x, y, popup, height = 282, maxWidth = 330) {
   const parent = popup.parentElement.getBoundingClientRect();
-  const width = Math.min(330, Math.max(278, parent.width - 28));
-  const height = 282;
+  const width = Math.min(maxWidth, Math.max(278, parent.width - 28));
   const gap = 22;
   popup.style.width = `${width}px`;
   const preferRight = x < parent.width * 0.58;
@@ -610,13 +832,6 @@ function sparkHeight(value, max) {
 
 function formatNumber(value, digits = 0) {
   return Number(value || 0).toFixed(digits);
-}
-
-function coordForWarning(warning) {
-  const text = `${warning.area || ""}${warning.title || ""}`;
-  const key = Object.keys(cityCoords).find((name) => text.includes(name));
-  if (key) return cityCoords[key];
-  return cityCoords["杭州市"];
 }
 
 function coverBounds(bounds, targetAspect) {
@@ -725,7 +940,7 @@ function renderUnitList() {
       state.selected = state.data.slopeUnits.find((unit) => unit.id === row.dataset.unit);
       if (isHighRiskUnit(state.selected)) {
         state.objectPopupOpen = true;
-        setRiskMode(true);
+        setSlopeRiskMode(true);
       } else {
         state.objectPopupOpen = false;
       }
@@ -740,7 +955,7 @@ function renderSelectedOverview() {
   if (!unit) return;
   const key = unit.riskLevel.slice(0, 2);
   $("selectedOverview").innerHTML = `
-    <div class="selected-kicker">当前研判对象</div>
+    <div class="selected-kicker">当前研判路段</div>
     <div class="selected-title">
       <b>${escapeHtml(unit.id)} · ${escapeHtml(unit.route)}</b>
       <span class="score-pill" style="background:${colors[key]}">${unit.riskScore}</span>
@@ -754,7 +969,7 @@ function renderSelectedOverview() {
   $("overviewFocus").addEventListener("click", () => {
     if (isHighRiskUnit(state.selected)) {
       state.objectPopupOpen = true;
-      setRiskMode(true);
+      setSlopeRiskMode(true);
     }
     focusSelected(0.2);
     renderAll();
@@ -856,34 +1071,182 @@ function renderWeatherPanel() {
     return;
   }
   const warnings = weather.warnings || [];
-  const sourceText =
-    weather.sources
-      ?.map((s) => {
-        const extra = s.filtered_non_province ? `，过滤省外${s.filtered_non_province}条` : "";
-        const time = s.last_collect && s.last_collect !== "-" ? `，${escapeHtml(s.last_collect)}` : "";
-        return `${escapeHtml(s.name)}：${escapeHtml(s.status)}，${s.count}条${extra}${time}`;
-      })
-      .join("；") || "待采集";
+  const automation = weather.automation || {};
+  $("toggleAutoWeather").textContent = automation.enabled ? "停止自动采集" : "实时自动采集";
+  $("toggleAutoWeather").classList.toggle("active", Boolean(automation.enabled));
   $("weatherPanelContent").innerHTML = `
-    <div class="weather-summary">
-      ${metric(weather.stats.total, "采集预警")}
-      ${metric(weather.stats.matched, "匹配高速")}
-      ${metric(weather.stats.maxLevel, "最高等级")}
-      ${metric(weather.stats.rainfallTriggerIndex, "触发指数")}
-    </div>
-    <div class="evidence-block" style="margin-top:10px">
-      <b>${escapeHtml(weather.collectionMode || "本地气象模块")}</b>
-      <p class="unit-meta">${escapeHtml(weather.dataPolicy || "服务端实时采集后进入本地高速辖区筛查。")}</p>
-    </div>
-    <div class="warning-list">
-      ${warnings.length ? warnings.map(renderWarningCard).join("") : `<div class="evidence-block"><p class="unit-meta">当前实时采集结果中暂无匹配杭州高速关注范围的气象预警。</p></div>`}
-    </div>
-    <div class="evidence-block" style="margin-top:10px">
-      <b>数据源</b>
-      <p class="unit-meta">${sourceText}</p>
-      <p class="unit-meta">本地模块：${escapeHtml(weather.modulePath || "prototype/weather_agent")}</p>
+    <div class="weather-workbench">
+      <section class="weather-main">
+        <div class="weather-hero">
+          <div class="weather-summary expanded">
+            ${weatherMetric(weather.stats.rainfallTriggerIndex, "气象触发指数", "strong")}
+            ${weatherMetric(weather.stats.total, "采集预警")}
+            ${weatherMetric(weather.stats.matched, "匹配高速")}
+            ${weatherMetric(weather.stats.unmatched, "非辖区过滤")}
+            ${weatherMetric(weather.stats.maxLevel, "最高等级", levelClass(weather.stats.maxLevel))}
+          </div>
+          <p>${escapeHtml(weather.collectionMode || "本地气象模块")}</p>
+        </div>
+
+        <div class="weather-section-head">
+          <b>高速辖区预警</b>
+          <span>${warnings.length} 条 · ${escapeHtml(weather.updatedAt || "")}</span>
+        </div>
+        <div class="warning-list expanded">
+          ${warnings.length ? warnings.map(renderWarningCard).join("") : `<div class="evidence-block"><p class="unit-meta">当前实时采集结果中暂无匹配杭州高速关注范围的气象预警。</p></div>`}
+        </div>
+      </section>
+
+      <aside class="weather-side">
+        ${renderWeatherAutomation(weather)}
+        ${renderWeatherSources(weather.sources || [], weather.modulePath)}
+        ${renderWeatherHistory(weather.history || [])}
+        ${renderWeatherLogs(weather.logs || [])}
+      </aside>
     </div>
   `;
+}
+
+function weatherMetric(value, label, extraClass = "") {
+  return `
+    <div class="weather-metric ${escapeAttr(extraClass)}">
+      <b>${escapeHtml(value ?? 0)}</b>
+      <span>${escapeHtml(label)}</span>
+    </div>`;
+}
+
+function levelClass(level) {
+  const value = String(level || "");
+  if (value.includes("红")) return "red";
+  if (value.includes("橙")) return "orange";
+  if (value.includes("黄")) return "yellow";
+  if (value.includes("蓝")) return "blue";
+  return "";
+}
+
+async function toggleWeatherAutomation() {
+  const automation = state.weather?.automation || {};
+  const intervalEl = $("weatherAutoInterval");
+  const intervalMinutes = intervalEl ? Number(intervalEl.value || automation.intervalMinutes || 30) : Number(automation.intervalMinutes || 30);
+  $("toggleAutoWeather").disabled = true;
+  try {
+    state.weather = await fetch("./api/weather/auto", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !automation.enabled, intervalMinutes }),
+    }).then((res) => res.json());
+  } finally {
+    $("toggleAutoWeather").disabled = false;
+    renderAll();
+  }
+}
+
+async function simulateWeatherScenario() {
+  $("simulateWeather").textContent = "生成中";
+  $("simulateWeather").disabled = true;
+  try {
+    state.weather = await fetch("./api/weather/simulate", { method: "POST" }).then((res) => res.json());
+    state.weatherVisible = true;
+    if ($("weatherToggle")) $("weatherToggle").checked = true;
+  } finally {
+    $("simulateWeather").textContent = "模拟手动采集";
+    $("simulateWeather").disabled = false;
+    renderAll();
+  }
+}
+
+function renderWeatherAutomation(weather) {
+  const automation = weather.automation || {};
+  const interval = Number(automation.intervalMinutes || 30);
+  const options = [5, 10, 15, 30, 60, 120]
+    .map((value) => `<option value="${value}"${value === interval ? " selected" : ""}>${value} 分钟</option>`)
+    .join("");
+  return `
+    <div class="weather-card">
+      <div class="weather-section-head">
+        <b>自动采集</b>
+        <span>${automation.enabled ? "运行中" : "未开启"}</span>
+      </div>
+      <div class="weather-auto-grid">
+        <label>
+          采集间隔
+          <select id="weatherAutoInterval">${options}</select>
+        </label>
+        <div>
+          <span>下次采集</span>
+          <b>${escapeHtml(automation.nextRunAt || "-")}</b>
+        </div>
+        <div>
+          <span>历史批次</span>
+          <b>${Number(automation.historyCount || 0)}</b>
+        </div>
+      </div>
+      <p class="unit-meta">${escapeHtml(weather.dataPolicy || "服务端实时采集后进入本地高速辖区筛查。")}</p>
+    </div>`;
+}
+
+function renderWeatherSources(sources, modulePath) {
+  return `
+    <div class="weather-card">
+      <div class="weather-section-head"><b>数据源状态</b><span>${sources.length} 个</span></div>
+      <div class="weather-source-list">
+        ${sources
+          .map((source) => {
+            const extra = source.filtered_non_province ? `过滤省外 ${source.filtered_non_province}` : "辖区内筛查";
+            return `
+              <div>
+                <b>${escapeHtml(source.name)}</b>
+                <span>${escapeHtml(source.status)} · ${source.count || 0} 条 · ${escapeHtml(extra)}</span>
+                <em>${escapeHtml(source.last_collect || "-")}</em>
+              </div>`;
+          })
+          .join("")}
+      </div>
+      <p class="unit-meta">本地模块：${escapeHtml(modulePath || "prototype/weather_agent")}</p>
+    </div>`;
+}
+
+function renderWeatherHistory(history) {
+  return `
+    <div class="weather-card">
+      <div class="weather-section-head"><b>采集历史</b><span>${history.length} 批</span></div>
+      <div class="weather-history-table">
+        ${history.length ? `
+          <table>
+            <thead><tr><th>时间</th><th>方式</th><th>新增</th><th>匹配</th><th>触发</th></tr></thead>
+            <tbody>
+              ${history
+                .slice()
+                .reverse()
+                .slice(0, 8)
+                .map((item) => `
+                  <tr>
+                    <td>${escapeHtml(item.collectedAt)}</td>
+                    <td>${escapeHtml(item.triggerLabel || item.trigger)}</td>
+                    <td>${Number(item.newWarnings || 0)}</td>
+                    <td>${Number(item.matched || 0)}</td>
+                    <td>${Number(item.rainfallTriggerIndex || 0)}</td>
+                  </tr>`)
+                .join("")}
+            </tbody>
+          </table>` : `<p class="unit-meta">暂无实时采集历史；点击手动采集或开启自动采集后生成。</p>`}
+      </div>
+    </div>`;
+}
+
+function renderWeatherLogs(logs) {
+  return `
+    <div class="weather-card">
+      <div class="weather-section-head"><b>运行日志</b><span>${logs.length} 条</span></div>
+      <div class="weather-log-list">
+        ${logs
+          .slice()
+          .reverse()
+          .slice(0, 10)
+          .map((log) => `<div><span>${escapeHtml(log.time)}</span><b>${escapeHtml(log.message)}</b></div>`)
+          .join("") || `<p class="unit-meta">暂无运行日志。</p>`}
+      </div>
+    </div>`;
 }
 
 function renderWarningCard(warning) {
@@ -946,33 +1309,6 @@ function riskLevel(score) {
   if (score >= 58) return "R2 黄色";
   if (score >= 38) return "R1 关注";
   return "R0 正常";
-}
-
-function renderDataInventory() {
-  $("dataStamp").textContent = state.data.generatedAt;
-  $("rasterTable").innerHTML = `
-    <p class="unit-meta">${escapeHtml(state.data.dataNotice)}</p>
-    ${state.data.rasters
-      .map(
-        (raster) => `
-        <div class="inventory-row">
-          <b>${escapeHtml(raster.name)}</b>
-          <span>${escapeHtml(raster.type)} · ${raster.bands}波段 · ${escapeHtml(raster.crs)}</span>
-          <span>${raster.size[0]}×${raster.size[1]}</span>
-        </div>`
-      )
-      .join("")}
-    <div class="inventory-row">
-      <b>可见光底图</b>
-      <span>${state.optical ? `${escapeHtml(state.optical.source)} · ${escapeHtml(state.optical.crs)}` : "未加载"}</span>
-      <span>${state.optical ? `${state.optical.previewSize[0]}×${state.optical.previewSize[1]}` : "-"}</span>
-    </div>
-    <div class="inventory-row">
-      <b>SAR预览层</b>
-      <span>${state.sar.length} 张原始像素 overlay 预览，按经纬度范围贴合地图</span>
-      <span>1400px</span>
-    </div>
-  `;
 }
 
 function renderOntologyPanel() {
@@ -1607,7 +1943,7 @@ function renderDetailBand() {
   $("detailBand").innerHTML = `
     <div class="detail-grid">
       <div class="detail-cell">
-        <span>当前对象</span>
+        <span>当前路段</span>
         <b>${unit.id} · ${escapeHtml(unit.route)} · ${escapeHtml(unit.stake)}</b>
       </div>
       <div class="detail-cell"><span>主因判断</span><b>${escapeHtml(unit.mainCause)}</b></div>

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import defaultdict
 from pathlib import Path
 from urllib import error as urlerror
 from urllib.parse import quote
@@ -70,6 +71,222 @@ def _db_execute(sql: str, params: tuple = ()) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def _load_static_prototype_data() -> dict:
+    data_file = ROOT / "data" / "prototype-data.json"
+    if not data_file.exists():
+        return {"bounds": [119.720666, 29.668238, 121.270863, 30.733195], "routes": [], "rasters": []}
+    with data_file.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _asset_type_label(asset_type: str | None) -> str:
+    labels = {
+        "SlopeUnit": "边坡单元",
+        "SubgradeSection": "路基段",
+        "PavementSection": "路面段",
+        "CulvertDrainage": "涵洞排水设施",
+        "MonitoringPoint": "监测点",
+    }
+    return labels.get(asset_type or "", asset_type or "高速资产")
+
+
+def _cause_bucket(local_name: str, label: str) -> str:
+    text = f"{local_name} {label}"
+    if any(key in text for key in ["Rain", "Rainfall", "暴雨", "降雨", "入渗", "Antecedent"]):
+        return "降雨触发"
+    if any(key in text for key in ["Drainage", "SurfaceRunoff", "排水", "汇水", "径流"]):
+        return "排水失效"
+    if any(key in text for key in ["Vegetation", "扰动", "植被"]):
+        return "植被/扰动"
+    if any(key in text for key in ["WeakGeology", "SoftSoil", "SlopeToe", "地质", "软土", "坡脚", "冲刷"]):
+        return "地质易损"
+    if any(key in text for key in ["InSAR", "Settlement", "Bearing", "形变", "沉降", "承载"]):
+        return "形变加速"
+    return label or local_name or "其他因子"
+
+
+def _recommendation_for_asset(actions: list[dict]) -> str:
+    if not actions:
+        return "补充现场核查并加密雨中巡检，必要时纳入下一轮养护处置。"
+    primary = actions[:2]
+    return "；".join(f"{item['action_type']}（{item['action_priority']}）" for item in primary)
+
+
+def _prototype_data_from_database() -> dict:
+    static_data = _load_static_prototype_data()
+    if not DB_FILE.exists():
+        return static_data
+
+    scenario_rows = _db_rows(
+        """
+        SELECT scenario_id, name, description, weather_context, objective, created_at
+        FROM decision_scenario
+        ORDER BY created_at DESC
+        LIMIT 1
+        """
+    )
+    scenario = scenario_rows[0] if scenario_rows else None
+    scenario_id = scenario["scenario_id"] if scenario else None
+
+    assets = _db_rows(
+        """
+        SELECT a.asset_id, a.scenario_id, a.segment_id, a.asset_type, a.route_name, a.stake_no,
+               a.longitude, a.latitude, a.soil_type, a.drainage_condition, a.slope_grade,
+               a.surface_condition, a.sar_tile_id, a.current_status,
+               r.risk_score, r.risk_level, r.predicted_hazard, r.main_cause, r.confidence,
+               r.causal_path, r.decision_basis,
+               f.rain24h_mm, f.rain72h_mm, f.rainstorm_level, f.warning_level, f.probability,
+               i.los_velocity_mm_per_year, i.deformation_acceleration, i.coherence, i.sar_scene,
+               s.settlement_mm, s.settlement_rate_mm_per_day, s.cumulative_90d_mm
+        FROM road_asset a
+        LEFT JOIN risk_assessment r ON r.asset_id = a.asset_id
+        LEFT JOIN rainfall_forecast f ON f.asset_id = a.asset_id
+        LEFT JOIN insar_observation i ON i.asset_id = a.asset_id
+        LEFT JOIN (
+          SELECT so.*
+          FROM settlement_observation so
+          JOIN (
+            SELECT asset_id, MAX(observed_at) AS observed_at
+            FROM settlement_observation
+            GROUP BY asset_id
+          ) latest ON latest.asset_id = so.asset_id AND latest.observed_at = so.observed_at
+        ) s ON s.asset_id = a.asset_id
+        WHERE (? IS NULL OR a.scenario_id = ?)
+        ORDER BY r.risk_score DESC, a.asset_id
+        """,
+        (scenario_id, scenario_id),
+    )
+    action_rows = _db_rows(
+        """
+        SELECT asset_id, action_type, action_priority, expected_effect, cost_estimate_cny, due_time, status
+        FROM maintenance_action
+        ORDER BY
+          CASE action_priority WHEN '一级优先' THEN 1 WHEN '二级优先' THEN 2 WHEN '三级优先' THEN 3 ELSE 4 END,
+          due_time
+        """
+    )
+    evidence_rows = _db_rows(
+        """
+        SELECT e.asset_id, n.local_name, n.label, n.node_type, e.evidence_value, e.evidence_text
+        FROM asset_causal_evidence e
+        JOIN causal_node n ON n.node_iri = e.causal_node_iri
+        ORDER BY e.asset_id, e.evidence_value DESC
+        """
+    )
+    actions_by_asset: dict[str, list[dict]] = defaultdict(list)
+    for row in action_rows:
+        actions_by_asset[row["asset_id"]].append(row)
+
+    evidence_by_asset: dict[str, list[dict]] = defaultdict(list)
+    for row in evidence_rows:
+        evidence_by_asset[row["asset_id"]].append(row)
+
+    slope_units = []
+    for asset in assets:
+        basis = {}
+        if asset.get("decision_basis"):
+            try:
+                basis = json.loads(asset["decision_basis"])
+            except json.JSONDecodeError:
+                basis = {}
+        cause_scores = {
+            "降雨触发": 0.0,
+            "排水失效": 0.0,
+            "形变加速": 0.0,
+            "地质易损": 0.0,
+            "植被/扰动": 0.0,
+        }
+        causal_evidence = []
+        for evidence in evidence_by_asset.get(asset["asset_id"], []):
+            bucket = _cause_bucket(evidence["local_name"], evidence["label"])
+            cause_scores[bucket] = max(cause_scores.get(bucket, 0), float(evidence["evidence_value"] or 0))
+            causal_evidence.append({
+                "node": evidence["local_name"],
+                "label": evidence["label"],
+                "type": evidence["node_type"],
+                "score": evidence["evidence_value"],
+                "text": evidence["evidence_text"],
+            })
+
+        action_items = actions_by_asset.get(asset["asset_id"], [])
+        slope_units.append({
+            "id": asset["asset_id"],
+            "route": asset["route_name"],
+            "stake": asset["stake_no"],
+            "type": _asset_type_label(asset["asset_type"]),
+            "assetType": asset["asset_type"],
+            "position": [asset["longitude"], asset["latitude"]],
+            "soil": asset["soil_type"],
+            "drainage": asset["drainage_condition"],
+            "slopeGrade": asset["slope_grade"],
+            "surface": asset["surface_condition"],
+            "sarTileId": asset["sar_tile_id"],
+            "status": asset["current_status"],
+            "riskScore": round(float(asset["risk_score"] or 0)),
+            "riskLevel": asset["risk_level"] or "R0 正常",
+            "predictedHazard": asset["predicted_hazard"] or "待研判",
+            "mainCause": asset["main_cause"] or "多因子综合风险",
+            "confidence": float(asset["confidence"] or 0),
+            "causalPath": asset["causal_path"] or "",
+            "causeScores": cause_scores,
+            "causalEvidence": causal_evidence,
+            "metrics": {
+                "rain24h": asset["rain24h_mm"] if asset["rain24h_mm"] is not None else basis.get("rain24h_mm", 0),
+                "rain72h": asset["rain72h_mm"] if asset["rain72h_mm"] is not None else basis.get("rain72h_mm", 0),
+                "losVelocity": asset["los_velocity_mm_per_year"] if asset["los_velocity_mm_per_year"] is not None else basis.get("los_velocity_mm_per_year", 0),
+                "acceleration": asset["deformation_acceleration"] if asset["deformation_acceleration"] is not None else basis.get("deformation_acceleration", 0),
+                "coherence": asset["coherence"] or 0,
+                "settlement": asset["settlement_mm"] if asset["settlement_mm"] is not None else basis.get("settlement_mm", 0),
+                "settlementRate": asset["settlement_rate_mm_per_day"] if asset["settlement_rate_mm_per_day"] is not None else basis.get("settlement_rate_mm_per_day", 0),
+                "cumulative90d": asset["cumulative_90d_mm"] or 0,
+                "ndviDrop": 0.08 if "植被" in str(asset["surface_condition"]) else 0.03,
+            },
+            "warning": {
+                "rainstormLevel": asset["rainstorm_level"],
+                "warningLevel": asset["warning_level"],
+                "probability": asset["probability"],
+            },
+            "actions": action_items,
+            "recommendation": _recommendation_for_asset(action_items),
+        })
+
+    route_summary = []
+    for route_name in sorted({item["route"] for item in slope_units}):
+        route_units = [item for item in slope_units if item["route"] == route_name]
+        route_summary.append({
+            "name": route_name,
+            "count": len(route_units),
+            "maxRisk": max((item["riskScore"] for item in route_units), default=0),
+            "redOrange": sum(1 for item in route_units if item["riskLevel"].startswith(("R4", "R3"))),
+        })
+    route_summary.sort(key=lambda item: item["maxRisk"], reverse=True)
+
+    generated_at = scenario["created_at"][:10] if scenario and scenario.get("created_at") else static_data.get("generatedAt")
+    return {
+        **static_data,
+        "generatedAt": generated_at,
+        "sourceDirectory": str(DB_FILE.name),
+        "dataNotice": "对象、因果归因、干预推演和问答均来自 SQLite 动态本体场景库；遥感底图和路线几何沿用本地杭州高速数据。",
+        "scenario": scenario,
+        "routeSummary": route_summary,
+        "slopeUnits": slope_units,
+        "dataLineage": {
+            "database": str(DB_FILE.name),
+            "tables": [
+                "road_asset",
+                "risk_assessment",
+                "rainfall_forecast",
+                "insar_observation",
+                "settlement_observation",
+                "maintenance_action",
+                "asset_causal_evidence",
+                "causal_node",
+            ],
+            "ttl": TTL_FILE.name,
+        },
+    }
 
 
 CONCEPT_TABLE_MAP = {
@@ -546,7 +763,29 @@ def weather_snapshot():
 
 @app.post("/api/weather/collect")
 def weather_collect():
-    return jsonify(bridge.collect())
+    return jsonify(bridge.collect(trigger="manual"))
+
+
+@app.post("/api/weather/simulate")
+def weather_simulate():
+    return jsonify(bridge.simulate())
+
+
+@app.post("/api/weather/auto")
+def weather_auto():
+    payload = request.get_json(silent=True) or {}
+    enabled = bool(payload.get("enabled"))
+    interval = payload.get("intervalMinutes")
+    try:
+        interval_minutes = int(interval) if interval is not None else None
+    except (TypeError, ValueError):
+        abort(400, "intervalMinutes must be a number")
+    return jsonify(bridge.configure_auto(enabled=enabled, interval_minutes=interval_minutes))
+
+
+@app.get("/api/prototype-data")
+def prototype_data():
+    return jsonify(_prototype_data_from_database())
 
 
 @app.get("/api/ontology/text")

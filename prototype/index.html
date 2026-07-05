@@ -26,17 +26,19 @@
           <label>
             等级
             <select id="riskFilter">
-              <option value="all">全部风险</option>
-              <option value="R4">R4 红色</option>
-              <option value="R3">R3 橙色</option>
-              <option value="R2">R2 黄色及以上</option>
-              <option value="R1">R1 关注及以上</option>
+              <option value="all">全部边坡风险</option>
+              <option value="R4">R4 高风险</option>
+              <option value="R3">R3 较高风险及以上</option>
+              <option value="R2">R2 中风险及以上</option>
+              <option value="R1">R1 低风险及以上</option>
             </select>
           </label>
           <button class="icon-button" id="resetView" title="重置视图" aria-label="重置视图">↺</button>
           <label class="toggle compact"><input id="opticalToggle" type="checkbox" checked /> 可见光</label>
           <label class="toggle compact"><input id="sarToggle" type="checkbox" /> SAR</label>
-          <label class="toggle compact"><input id="riskToggle" type="checkbox" /> 风险</label>
+          <label class="toggle compact"><input id="weatherToggle" type="checkbox" /> 气象风险</label>
+          <label class="toggle compact"><input id="waterloggingToggle" type="checkbox" /> 路面积水</label>
+          <label class="toggle compact"><input id="riskToggle" type="checkbox" /> 边坡风险</label>
           <label class="opacity-control">
             SAR
             <input id="sarOpacity" type="range" min="10" max="85" value="58" />
@@ -45,17 +47,18 @@
         <div class="zoom-controls" aria-label="地图缩放控制">
           <button class="icon-button" id="zoomIn" title="放大" aria-label="放大">+</button>
           <button class="icon-button" id="zoomOut" title="缩小" aria-label="缩小">−</button>
-          <button class="icon-button" id="focusSelected" title="定位当前对象" aria-label="定位当前对象">⌖</button>
+          <button class="icon-button" id="focusSelected" title="定位当前路段" aria-label="定位当前路段">⌖</button>
           <button class="icon-button" id="fitView" title="全图" aria-label="全图">□</button>
         </div>
         <svg id="riskMap" class="risk-map" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="杭州高速风险对象图"></svg>
         <div class="map-object-popup" id="mapObjectPopup"></div>
+        <div class="map-water-popup" id="mapWaterPopup"></div>
         <div class="legend">
-          <span><i class="r4"></i>R4</span>
-          <span><i class="r3"></i>R3</span>
-          <span><i class="r2"></i>R2</span>
-          <span><i class="r1"></i>R1</span>
-          <span><i class="r0"></i>R0</span>
+          <span><i class="r4"></i>R4 高风险</span>
+          <span><i class="r3"></i>R3 较高风险</span>
+          <span><i class="r2"></i>R2 中风险</span>
+          <span><i class="r1"></i>R1 低风险</span>
+          <span><i class="r0"></i>R0 无风险</span>
         </div>
         <div class="map-status" id="mapStatus"></div>
       </section>
@@ -63,18 +66,17 @@
       <aside class="side-pane">
         <section class="selected-overview" id="selectedOverview"></section>
         <div class="tabs" role="tablist" aria-label="分析视图">
-          <button class="tab active" data-tab="objects">对象</button>
-          <button class="tab" data-tab="causal">因果</button>
-          <button class="tab" data-tab="weather">气象</button>
-          <button class="tab" data-tab="scenario">推演</button>
-          <button class="tab" data-tab="data">数据</button>
-          <button class="tab" data-tab="ontology">本体</button>
-          <button class="tab" data-tab="decision">问答</button>
+          <button class="tab active" data-tab="objects">风险路段</button>
+          <button class="tab" data-tab="causal">归因分析</button>
+          <button class="tab" data-tab="scenario">条件推演</button>
+          <button class="tab" data-tab="weather">实时气象</button>
+          <button class="tab" data-tab="ontology">本体模型</button>
+          <button class="tab" data-tab="decision">决策问答</button>
         </div>
 
         <section class="tab-panel active" id="objectsPanel">
           <div class="section-title">
-            <h2>高风险对象</h2>
+            <h2>高风险路段</h2>
             <span id="objectCount"></span>
           </div>
           <div class="unit-list" id="unitList"></div>
@@ -82,24 +84,16 @@
 
         <section class="tab-panel" id="causalPanel">
           <div class="section-title">
-            <h2>自动归因</h2>
+            <h2>归因分析</h2>
             <span id="selectedBadge"></span>
           </div>
           <div id="evidencePanel"></div>
           <svg id="causalGraph" class="causal-graph" viewBox="0 0 560 360" role="img" aria-label="因果图"></svg>
         </section>
 
-        <section class="tab-panel" id="weatherPanel">
-          <div class="section-title">
-            <h2>动态气象筛查</h2>
-            <button class="text-button" id="collectWeather">采集</button>
-          </div>
-          <div id="weatherPanelContent"></div>
-        </section>
-
         <section class="tab-panel" id="scenarioPanel">
           <div class="section-title">
-            <h2>汛期干预推演</h2>
+            <h2>条件推演</h2>
             <span>do 运算原型</span>
           </div>
           <div class="control-stack">
@@ -115,17 +109,21 @@
           <div id="scenarioResult" class="scenario-result"></div>
         </section>
 
-        <section class="tab-panel" id="dataPanel">
+        <section class="tab-panel" id="weatherPanel">
           <div class="section-title">
-            <h2>数据资产</h2>
-            <span id="dataStamp"></span>
+            <h2>实时气象</h2>
+            <div class="weather-title-actions">
+              <button class="text-button" id="toggleAutoWeather">实时自动采集</button>
+              <button class="text-button" id="collectWeather">实时手动采集</button>
+              <button class="text-button" id="simulateWeather">模拟手动采集</button>
+            </div>
           </div>
-          <div id="rasterTable" class="data-table"></div>
+          <div id="weatherPanelContent"></div>
         </section>
 
         <section class="tab-panel" id="ontologyPanel">
           <div class="section-title">
-            <h2>本体管理</h2>
+            <h2>本体模型</h2>
             <a class="text-button" id="ontologyDownload" href="./api/ontology/text" download>下载 TTL</a>
           </div>
           <div class="ontology-manager">
